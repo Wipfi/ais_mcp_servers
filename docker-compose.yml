@@ -1,0 +1,105 @@
+services:
+  mcp_bridge:
+    build:
+      context: .
+      dockerfile: mcp_bridge/Dockerfile
+    env_file:
+      - .env
+    environment:
+      MISSION_ROOT: ${MISSION_ROOT:-/workspace/missions}
+      NAV_BACKEND_MODE: ${NAV_BACKEND_MODE:-mock}
+      VALHALLA_BACKEND_MODE: ${VALHALLA_BACKEND_MODE:-mock}
+      NAV_BACKEND_URL: ${NAV_BACKEND_URL:-http://mock_nav_backend:8010}
+      VALHALLA_BASE_URL: ${VALHALLA_BASE_URL:-http://mock_valhalla:8020}
+      ALLOW_MISSION_OVERRIDE: ${ALLOW_MISSION_OVERRIDE:-false}
+    volumes:
+      - ./missions:/workspace/missions
+    ports:
+      - "8000:8000"
+    depends_on:
+      - mock_nav_backend
+      - mock_valhalla
+
+  mock_nav_backend:
+    build:
+      context: .
+      dockerfile: mock_nav_backend/Dockerfile
+    env_file:
+      - .env
+    environment:
+      MISSION_ROOT: ${MISSION_ROOT:-/workspace/missions}
+      MOCK_NAV_STEP_TIME_SEC: ${MOCK_NAV_STEP_TIME_SEC:-0.5}
+      MOCK_NAV_FAIL_PROB: ${MOCK_NAV_FAIL_PROB:-0.0}
+      MOCK_NAV_ENABLE_FAILURE_ZONES: ${MOCK_NAV_ENABLE_FAILURE_ZONES:-false}
+      MOCK_NAV_DEFAULT_POSE: ${MOCK_NAV_DEFAULT_POSE:-0.0,0.0,0.0,map}
+      MOCK_MISSION_STEP_TIME_SEC: ${MOCK_MISSION_STEP_TIME_SEC:-1.0}
+      MOCK_MISSION_FAIL_PROB: ${MOCK_MISSION_FAIL_PROB:-0.0}
+      MOCK_LOOP_SLEEP_SEC: ${MOCK_LOOP_SLEEP_SEC:-0.5}
+    volumes:
+      - ./missions:/workspace/missions
+    ports:
+      - "8010:8010"
+
+  mock_valhalla:
+    build:
+      context: .
+      dockerfile: mock_valhalla/Dockerfile
+    ports:
+      - "8020:8020"
+
+  agent:
+    build:
+      context: .
+      dockerfile: agent/Dockerfile
+    env_file:
+      - .env
+    environment:
+      MCP_BRIDGE_URL: ${MCP_BRIDGE_URL:-http://mcp_bridge:8000}
+      LLM_PROVIDER: ${LLM_PROVIDER:-scripted}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434/v1}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com/v1}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-5}
+      DEMO_SCENARIO: ${DEMO_SCENARIO:-all}
+    depends_on:
+      - mcp_bridge
+    volumes:
+      - ./missions:/workspace/missions
+      - ./examples/transcripts:/workspace/examples/transcripts
+    profiles:
+      - mock
+      - local-llm
+      - remote-llm
+
+  ollama:
+    image: ollama/ollama:latest
+    volumes:
+      - ollama_data:/root/.ollama
+    ports:
+      - "11434:11434"
+    profiles:
+      - local-llm
+
+  ollama_pull:
+    image: ollama/ollama:latest
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-llama3.1:8b}
+    entrypoint:
+      - /bin/sh
+      - -lc
+      - |
+        until ollama list >/dev/null 2>&1; do
+          sleep 2
+        done
+        ollama pull "${OLLAMA_MODEL}"
+    depends_on:
+      - ollama
+    volumes:
+      - ollama_data:/root/.ollama
+    profiles:
+      - local-llm
+
+volumes:
+  ollama_data:

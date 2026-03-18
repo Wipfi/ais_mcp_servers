@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx xmlns="http://www.topografix.com/GPX/1/1" version="1.1" creator="ais_mcp_servers">
+  <metadata>
+    <name>demo_box_mission</name>
+  </metadata>
+  <wpt lat="48.2082" lon="16.3738">
+    <name>depot_start</name>
+    <extensions>
+      <class>0</class>
+    </extensions>
+  </wpt>
+  <wpt lat="48.2098" lon="16.3768">
+    <name>box_a</name>
+    <extensions>
+      <class>1</class>
+    </extensions>
+  </wpt>
+  <wpt lat="48.2126" lon="16.3815">
+    <name>precise_finish</name>
+    <extensions>
+      <class>2</class>
+    </extensions>
+  </wpt>
+</gpx>
